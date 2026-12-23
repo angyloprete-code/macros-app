@@ -3390,7 +3390,9 @@ document.getElementById('exportBackupBtn').addEventListener('click', ()=>{
     app: 'macro-fit',
     exportedAt: new Date().toISOString(),
     settings: state.settings,
-    foods: state.foods
+    foods: state.foods,
+    recipes: state.recipes,
+    plan: state.plan
   };
   const blob = new Blob([JSON.stringify(backup, null, 2)], {type:'application/json'});
   const url = URL.createObjectURL(blob);
@@ -3403,7 +3405,7 @@ document.getElementById('exportBackupBtn').addEventListener('click', ()=>{
   document.body.removeChild(a);
   setTimeout(()=>URL.revokeObjectURL(url), 2000);
   document.getElementById('backupNote').style.color = 'var(--accent)';
-  document.getElementById('backupNote').textContent = 'Backup scaricato (kcal, macro, pasti e alimenti). Salvalo nei Files o in iCloud Drive per tenerlo al sicuro.';
+  document.getElementById('backupNote').textContent = 'Backup scaricato (kcal, macro, pasti, alimenti, le tue ricette e il piano). Salvalo nei Files o in iCloud Drive per tenerlo al sicuro.';
 });
 
 document.getElementById('importBackupBtn').addEventListener('click', ()=>{
@@ -3424,8 +3426,22 @@ document.getElementById('backupFileInput').addEventListener('change', (e)=>{
         state.foods = data.foods;
         saveFoods(state.foods);
       }
+      // ricette e piano si uniscono a quelli presenti: a parita' di ricetta o di giorno vale il backup
+      const hasRecipes = Array.isArray(data.recipes);
+      const hasPlan = !!data.plan && typeof data.plan==='object' && !Array.isArray(data.plan);
+      if(hasRecipes){
+        const ids = new Set(data.recipes.map(r=>r.id));
+        state.recipes = [...state.recipes.filter(r=>!ids.has(r.id)), ...data.recipes];
+        saveRecipes(state.recipes);
+      }
+      if(hasPlan){
+        state.plan = {...state.plan, ...data.plan};
+        savePlan(state.plan);
+      }
       note.style.color = 'var(--accent)';
-      note.textContent = 'Kcal, macro, pasti e alimenti ripristinati correttamente.';
+      note.textContent = hasRecipes || hasPlan
+        ? 'Kcal, macro, pasti, alimenti, ricette e piano ripristinati correttamente.'
+        : 'Kcal, macro, pasti e alimenti ripristinati. Questo backup non contiene ricette e piano.';
       renderSettings();
       toast('Dati ripristinati dal backup');
     }catch(err){
